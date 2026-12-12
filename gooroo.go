@@ -8,6 +8,7 @@ package gooroo
 
 import (
 	"fmt"
+	"html"
 	"runtime"
 	"strings"
 	"syscall/js"
@@ -98,11 +99,9 @@ func Html(domComponents ...DomComponent) {
 	}
 }
 
-// Clean the content of a string to prevent injections related to innerHtml attributes.
+// Escape a string so it renders as text, in content and in quoted attributes, when set through innerHTML.
 func sanitizeHtml(htmlStr *string) {
-	tmp := document.Call(dom.JS_CREATE_ELEMENT, dom.HTML_DIV)
-	tmp.Set(dom.JS_INNER_HTML, *htmlStr)
-	*htmlStr = tmp.Get(dom.JS_TEXT_CONTENT).String()
+	*htmlStr = html.EscapeString(*htmlStr)
 }
 
 // Removes the whole rendering from the DOM, including the DomComponents passed as parameters
@@ -147,6 +146,10 @@ func generateBinding(id string, event string, value *any, callbacks ...func(js.V
 func setBindings() {
 	for id := range bindings {
 		elem := document.Call(dom.JS_GET_ELEMENT_BY_CLASSNAME, id).Index(0)
+		if elem.IsUndefined() {
+			// bound element not rendered this time, e.g. inside o.If(false, ...)
+			continue
+		}
 		for i := range bindings[id] {
 			// add event listener
 			elem.Call(dom.JS_ADD_EVENT_LISTENER, bindings[id][i].event, bindings[id][i].callback)
@@ -166,6 +169,11 @@ func setBindings() {
 
 // Deletes all the DomBindings stored locally.
 func unsetBindings() {
+	for id := range bindings {
+		for i := range bindings[id] {
+			bindings[id][i].callback.Release()
+		}
+	}
 	bindings = make(map[string][]domBinding)
 }
 
@@ -279,8 +287,15 @@ func insertDomComponentParams(opener string, insiders ...DomComponent) (string, 
 	var insidersWithoutParam []DomComponent
 	for _, insider := range insiders {
 		if strings.Contains(insider(), dom.ELEMENT_PARAM) {
+			param := strings.Split(insider(), dom.ELEMENT_PARAM)[1]
+			classAttr := " " + dom.HTML_PARAM_CLASSNAME + "'"
+			if class, ok := strings.CutPrefix(param, classAttr[1:]); ok && strings.Contains(opener, classAttr) {
+				// browsers keep only the first class attribute: merge, so ClassName and OnClick can share an element
+				opener = strings.Replace(opener, classAttr, classAttr+strings.TrimSuffix(class, "'")+" ", 1)
+				continue
+			}
 			split := (strings.Split(opener, dom.ELEMENT_PARAM_SPLIT))
-			opener = fmt.Sprintf("%s %s%s%s", split[0], strings.Split(insider(), dom.ELEMENT_PARAM)[1], dom.ELEMENT_PARAM_SPLIT, split[1])
+			opener = fmt.Sprintf("%s %s%s%s", split[0], param, dom.ELEMENT_PARAM_SPLIT, split[1])
 		} else {
 			insidersWithoutParam = append(insidersWithoutParam, insider)
 		}
@@ -453,7 +468,7 @@ func Img(insiders ...DomComponent) DomComponent {
 
 // Declare an html element with the <i> tag.
 func I(insiders ...DomComponent) DomComponent {
-	return htmlDomComponent(dom.HTML_I_OPENER, "", insiders...)
+	return htmlDomComponent(dom.HTML_I_OPENER, dom.HTML_I_CLOSER, insiders...)
 }
 
 // Declare an html element with the <br> tag.
@@ -528,8 +543,7 @@ func Title(title string) DomComponent {
 
 // DomComponentsParamsStructure
 
-// Declare une configuration CSS dans l'attribut d'un element html avec la valeur 'style=',
-// de manière a paramettrer un 'display: flex'
+// Declare a CSS 'display: flex' layout in the 'style=' attribute of an html element.
 func FlexLayout(flow string, justify string, align string, gap string) DomComponent {
 	gapStr := utils.AnyStr(gap)
 	sanitizeHtml(&flow)
@@ -541,8 +555,7 @@ func FlexLayout(flow string, justify string, align string, gap string) DomCompon
 	return func() string { return fmt.Sprintf("%s%s'%s'", dom.ELEMENT_PARAM, dom.HTML_PARAM_STYLE, layout) }
 }
 
-// Declare une configuration CSS dans l'attribut d'un element html avec la valeur 'style=',
-// de manière a paramettrer un 'display: grid'
+// Declare a CSS 'display: grid' layout in the 'style=' attribute of an html element.
 func GridLayout[T string | int](columns T, rows T, gap string) DomComponent {
 	columnsStr := utils.AnyStr(columns)
 	rowsStr := utils.AnyStr(rows)
