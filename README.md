@@ -1,440 +1,221 @@
-<div style="text-align: center">
- <h1>A web frontend library in Go ( WebAssembly ) </h1>
- <img src="./assets/logo.png" max-height="200"/>
-  <h2> Dare to imagine web development without JavaScript </h2>
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="Gooroo: React-style web UIs in pure Go, compiled to WebAssembly" width="880">
+</p>
+
+<p align="center">
+  <b>A frontend framework in Go: components, hooks and two-way binding, compiled to WebAssembly. No JavaScript to write.</b>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Matbabs/Gooroo/actions/workflows/ci.yml"><img src="https://github.com/Matbabs/Gooroo/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://pkg.go.dev/github.com/Matbabs/Gooroo"><img src="https://pkg.go.dev/badge/github.com/Matbabs/Gooroo.svg" alt="Go Reference"></a>
-</div>
+  <img src="https://img.shields.io/github/go-mod/go-version/Matbabs/Gooroo" alt="Go version">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+</p>
 
-## Why Gooroo ?
+<p align="center">
+  <a href="https://matbabs.github.io/Gooroo/"><b>Live demo</b></a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#quickstart">Quickstart</a> ·
+  <a href="#api-tour">API tour</a> ·
+  <a href="#design-choices-and-limits">Design choices and limits</a>
+</p>
 
-The Gooroo library gathers a set of cumulative functions allowing you
-to create web applications on the Frontend side. To do this purpose,
-it implements DOM manipulation features based on syscall/js and webassembly.
-Its objective is to explore the possibilities of a modern, lightweight and
-javascript independent web library.
+<p align="center">
+  <img src="docs/assets/demo.gif" alt="The example app: typing updates the store on every keystroke; clicking the button commits the state" width="640">
+</p>
 
-> Its functional implementation is based on many React concepts.
+<p align="center"><sub>The <a href="example/">example app</a> running in Chrome. The store follows every keystroke. The state changes only on click.</sub></p>
 
-## Html with variadics - DomComponent
+## Why Gooroo
 
-### Main App Component
+- **Framework design from first principles.** A component model, a render loop and React-style hooks (`UseState`, `UseEffect`, `UseMemo`, `UseCallback`) in ~600 lines of Go, with no virtual-DOM library underneath.
+- **Go's type system on the frontend.** Components are plain functions returning `DomComponent`. Children and attributes compose through variadic arguments. Text helpers are generic (`P[T string | int | ...]`).
+- **Go concurrency as the scheduler.** A buffered channel serialises re-renders triggered from JavaScript event callbacks.
+- **Safe by construction.** All text and attribute values are HTML-escaped before they reach `innerHTML`. A regression test checks it.
+- **Measured trade-offs.** Same app built with the standard Go compiler and with TinyGo, sizes below.
 
-```go
-import (
-	o "github.com/Matbabs/Gooroo"
-)
+## How it works
 
-func App() o.DomComponent {
-
-	return o.Div(
-		o.H1("Hello World !"),
-		o.Div(
-			o.P("This is a paragraph ..."),
-			o.Ul(
-				o.Li(o.Span("Item 1")),
-				o.Li(o.Span("Item 2")),
-				o.Li(o.Span("Item 3")),
-			),
-		),
-	)
-}
+```mermaid
+flowchart LR
+    subgraph Go["Go (WebAssembly)"]
+        R["o.Render(ctx)"] -->|wait| C{{"state chan"}}
+        C --> X["clear body<br/>release old callbacks"]
+        X --> F["ctx(): components run,<br/>hooks read the store"]
+        F --> H["DomComponent tree<br/>→ escaped HTML string"]
+        H --> B["bind listeners<br/>restore focus"]
+        B -->|loop| R
+    end
+    subgraph Browser
+        D["DOM"]
+        E["keyup / change / click"]
+    end
+    H -->|innerHTML| D
+    B -->|addEventListener| D
+    E -->|js.FuncOf callback| S["setState / OnChange<br/>updates store"]
+    S -->|"state <- true"| C
 ```
 
-Here you can see the main component of the application.
-It is a function that returns a DomComponent.
+1. **Components are closures.** `o.Div(o.ClassName("box"), o.P("hi"))` builds a `func() string`. Attribute helpers return a marked fragment (`@@class='box'`) that the parent tag lifts into its opening tag. Everything else becomes children.
+2. **Hooks are keyed by call site.** `UseState` uses `runtime.Caller` to key its slot in a global store as `file.go#line`, so the same call returns the same value on every render. This is how React's "rules of hooks" map onto Go.
+3. **Bindings ride on a generated class.** `OnClick` / `OnChange` register a `js.FuncOf` under the same call-site key and tag the element with it as a CSS class. After each render the loop finds each element, attaches its listeners, writes back input values and restores focus.
+4. **Every state change re-renders the whole tree.** A `setState` call pushes onto a channel of capacity 1. The loop clears the body, releases the previous callbacks, re-runs the context and re-binds.
 
-Most of the DomComponents can have a set of children (as in classical HTML), thanks to the variadic parameter passing.
-
-> example of DomComponent: `o.H1`, `o.P`, `o.Span`, `o.Table`, `o.Form`, `o.Input`, `o.Button` ...
-
-### Integration with your own components
-
-```go
-func App() o.DomComponent {
-
-	p := "This is a prop"
-
-	return o.Div(
-		o.H1("Hello World !"),
-		o.Div(
-			o.P("This is a paragraph ..."),
-			component.OtherComponent(p),
-		),
-	)
-}
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant JS as Browser event
+    participant G as Gooroo (Go)
+    U->>JS: types "A"
+    JS->>G: keyup callback
+    G->>G: *value = target.value, mark store slot changed
+    G->>G: state <- true
+    G->>JS: clear body, innerHTML = new tree
+    G->>JS: re-attach listeners, focus() the input
+    G->>G: UseEffect runs if its deps changed
 ```
 
-app.go
+## Results
 
-```go
-func OtherComponent(prop string) o.DomComponent {
+Bundle size of the [example app](example/), measured on this repo:
 
-	return o.Div(
-		o.H1("An other Component !"),
-		o.P("This is another paragraph"),
-		o.Span(prop),
-	)
-}
+| Compiler | `main.wasm` | gzip -9 |
+|---|---:|---:|
+| Go 1.27.5 (`build_from_go.sh`) | 2.75 MB | 786 KB |
+| TinyGo 0.30.0 (`build_from_tinygo.sh`) | 224 KB | 90 KB |
+
+TinyGo cuts the download about 9×. The standard toolchain builds faster and supports the whole language.
+
+Tests: render tests run under Node in CI, with no browser (`Test_Render`, `Test_ClassAndBindingMerge`). The DOM tests (`Test_All`) skip there and pass in Chrome.
+
+## Quickstart
+
+Requirements: Go ≥ 1.21, Python 3 (or any static file server).
+
+```bash
+git clone https://github.com/Matbabs/Gooroo && cd Gooroo
+./example/build_from_go.sh                 # copies wasm_exec.js, builds example/main.wasm
+python3 -m http.server -d example 8080     # open http://localhost:8080
 ```
 
-other.go
+Run the tests (Go ships a Node-based runner for `js/wasm`):
 
-As in most frontend libraries, Gooroo implements a component system that you can integrate with each other.
-
-> Also observe the way in which one or more `props` can be propagated.
-
-### Addition of a CSS style sheet
-
-```css
-* {
-  color: crimson;
-}
+```bash
+export PATH="$(go env GOROOT)/lib/wasm:$PATH"
+GOOS=js GOARCH=wasm go test ./...
 ```
 
-master.css
+Use it in your own module:
 
-```go
-func App() o.DomComponent {
-
-	o.Css("master.css")
-
-	return o.Div(
-		o.H1("Hello World !"),
-		o.Div(
-			o.P("This is a paragraph ..."),
-			o.Ul(
-				o.Li(o.Span("Item 1")),
-				o.Li(o.Span("Item 2")),
-				o.Li(o.Span("Item 3")),
-			),
-		),
-	)
-}
+```bash
+go get github.com/Matbabs/Gooroo
 ```
 
-app.go
-
-You can use `o.Css()` to integrate your CSS codes.
-
-## Conditions & Loops
-
-### If - Boolean Condition with o.If
-
 ```go
-func App() o.DomComponent {
+package main
 
-	isTrue := true
+import o "github.com/Matbabs/Gooroo"
 
-	return o.Div(
-		o.If(isTrue,
-			o.P("This text will be displayed"),
-		),
-		o.If(!isTrue,
-			o.P("This one will be not"),
-		),
-	)
-}
-```
-
-Using the DomElemt `o.If` allows to define the appearance of the elements if the condition passed in parameter is valid.
-
-### For - Loop Condition with o.For
-
-```go
-func App() o.DomComponent {
-
-	arr := []string{"Cat", "Dog", "Bird"}
-
-	return o.Div(
-		o.For(arr, func(i int) o.DomComponent {
-			return o.P(arr[i])
-		}),
-	)
-}
-```
-
-Using the DomElemt `o.For` allows to define the appearance of the elements of an array using a `func(i int) o.DomComponent`, where `i` represents the position of the element in the array.
-
-## DomComponent Params
-
-### General Params
-
-```go
-func App() o.DomComponent {
-
-	return o.Div(o.Style("padding: 40px; color: lightblue"),
-		o.H1("Hello World !"),
-		o.Div(o.ClassName("container"),
-			o.Img(o.Style("height: 150px;"), o.Src("https://go.dev/images/gophers/biplane.svg")),
-			o.Div(
-				o.A("A link to official Go WebSite", o.Id("go-link"), o.Href("https://go.dev/")),
-			),
-		),
-	)
-}
-```
-
-A set of HTML attributes can be hooked through DomComponent.
-
-Here is a non-exhaustive list:
-
-- `o.ClassName`
-- `o.Style`
-- `o.Src`
-- `o.Href`
-- `o.Value`
-- `o.Id`
-- `o.Type`
-- `o.Placeholder`
-- `o.Title`
-
-### Binding Params
-
-```go
-func App() o.DomComponent {
-
-	handleClick := func(e js.Value) {
-		fmt.Println("Click detected !")
-	}
-
-	return o.Div(
-		o.Button("Click here", o.OnClick(handleClick)),
-	)
-}
-```
-
-The DomComponent `o.OnClick` is a parameter that defines the execution of a callback function `func (e js.Value)` where `e` is the JavaScript event.
-
-> For example you can use `e.Get("type")` to recover type of the event.
-
-```go
-func App() o.DomComponent {
-
-	var input any
-
-	handleChange := func(e js.Value) {
-		// look for
-		fmt.Println(e.Get("target").Get("value"))
-		// same as
-		fmt.Println(input)
-	}
-
-	return o.Div(
-		o.Input(o.OnChange(&input, handleChange)),
-	)
-}
-```
-
-The DomComponent `o.OnChange` is a parameter that defines the execution of a callback function `func (e js.Value)` where `e` is the JavaScript event, as well as the update of the value of the pointer passed in parameter.
-
-> For example you can use `e.Get("target").Get("value")` to recover value of the event, but also read pointer `input`.
-
-### Layout Params
-
-Gooroo integrates DomComponent Param responsible for the layout of the elements.
-
-```go
-func App() o.DomComponent {
-
-	return o.Div(o.GridLayout(3, 0, "20px"),
-		o.Div(
-			o.Span("Column 1"),
-		),
-		o.Div(
-			o.Span("Column 2"),
-		),
-		o.Div(
-			o.Span("Column 3"),
-		),
-	)
-}
-```
-
-Use `o.GridLauout` to define a grid.
-
-```go
-func App() o.DomComponent {
-
-	return o.Div(o.FlexLayout("column wrap", "center", "center", "20px"),
-		o.Div(
-			o.Span("Row 1"),
-		),
-		o.Div(
-			o.Span("Row 2"),
-		),
-		o.Div(
-			o.Span("Row 3"),
-		),
-	)
-}
-```
-
-Use `o.FlexLayout` to define a flex area.
-
-## Use hooks !
-
-### UseState - manage the app state
-
-```go
-func App() o.DomComponent {
-
-	input, setInput := o.UseState("initial value")
-
-	handleClick := func(e js.Value) {
-		setInput(*input)
-	}
-
-	return o.Div(
-		o.Input(o.OnChange(input)),
-		o.Button("Set value", o.OnClick(handleClick)),
-		o.P((*input).(string)),
-	)
-}
-```
-
-`o.UseState` (as in React.JS) allows to register a variable in the application state.
-
-It returns a `pointer` to this variable (allowing to access its value) and a `setter function`.
-
-**Once the function is called, the state of the application is updated and the rendering is done again.**
-
-### UseEffect - control of edge effects
-
-```go
-func App() o.DomComponent {
-
-	A, setA := o.UseState("A")
-	B, setB := o.UseState("B")
-
-	o.UseEffect(func() {
-		fmt.Println("Always !")
+func main() {
+	o.Render(func() {
+		o.Html(o.Div(o.H1("Hello from Go")))
 	})
-
-	o.UseEffect(func() {
-		fmt.Println("When A changed !")
-	}, A)
-
-	o.UseEffect(func() {
-		fmt.Println("When B changed !")
-	}, B)
-
-	o.UseEffect(func() {
-		fmt.Println("When A or B changed !")
-	}, A, B)
-
-	handleClickA := func(e js.Value) {
-		setA(*A)
-	}
-
-	handleClickB := func(e js.Value) {
-		setB(*B)
-	}
-
-	return o.Div(o.GridLayout(2, 0, "20px"),
-		o.Input(o.OnChange(A)),
-		o.Input(o.OnChange(B)),
-		o.Button("Set A", o.OnClick(handleClickA)),
-		o.Button("Set B", o.OnClick(handleClickB)),
-		o.P((*A).(string)),
-		o.P((*B).(string)),
-	)
 }
 ```
 
-`o.UseEffect` allows to trigger a function when rendering the component.
+For hot reload during development, `example/.air.toml` rebuilds on save with [air](https://github.com/air-verse/air).
 
-> At each state change and thus new rendering, the o.UseEffect is triggered according to its dependency list:
->
-> - if no state variable, the call is always made
-> - if one or more variables, the call is made when one of them changes
+## API tour
 
-### UseMemo - optimize expensive calculations
+### Components and props
 
 ```go
 func App() o.DomComponent {
+	o.Css("master.css") // appended to <head> once
 
-	A, setA := o.UseState("A")
-
-	memoizedValue := o.UseMemo(func() any {
-		expensiveCalculation := 1 + 1
-		return expensiveCalculation
-	}, A)
-
-	handleClickA := func(e js.Value) {
-		setA(*A)
-	}
-
-	return o.Div(o.GridLayout(2, 0, "20px"),
-		o.Input(o.OnChange(A)),
-		o.Button("Set A", o.OnClick(handleClickA)),
-		o.P((*A).(string)),
-		o.P(memoizedValue.(int)),
+	return o.Div(o.ClassName("page"),
+		o.H1("Hello World"),
+		o.Ul(
+			o.Li(o.Span("Item 1")),
+			o.Li(o.Span("Item 2")),
+		),
+		Card("a prop"), // your own component: any func returning o.DomComponent
 	)
+}
+
+func Card(text string) o.DomComponent {
+	return o.Div(o.Style("padding: 16px"), o.P(text))
 }
 ```
 
-`o.UseMemo` is used for expensive computations, it allows to return a `memoized value`. In the same way as `o.UseEffect`, the calculation is triggered according to its dependency list.
+Tags: `Div P Span H1–H4 A Ul Li Table Tr Th Td Form Input TextArea Select Option Button Img I Br Hr`.
+Attributes: `ClassName Style Href Src Value Id Type Placeholder Title`.
+Layout: `FlexLayout(flow, justify, align, gap)` and `GridLayout(columns, rows, gap)`.
 
-### UseCallback - optimize the creation of your lambda functions
+### Conditions and loops
 
 ```go
-func App() o.DomComponent {
+animals := []string{"Cat", "Dog", "Bird"}
 
-	A, setA := o.UseState("A")
-
-	memoizedFunction := o.UseCallback(func(a ...any) any {
-		fmt.Println("Memoized function is called !")
-		fmt.Println(a[0])
-		return a[0]
-	}, A)
-
-	handleClickA := func(e js.Value) {
-		setA(*A)
-	}
-
-	return o.Div(o.GridLayout(2, 0, "20px"),
-		o.Input(o.OnChange(A)),
-		o.Button("Set A", o.OnClick(handleClickA)),
-		o.P((*A).(string)),
-		o.P((*memoizedFunction)("It's a parameter").(string)),
-	)
-}
+o.Div(
+	o.If(loggedIn, o.P("Welcome back")),
+	o.For(animals, func(i int) o.DomComponent { return o.P(animals[i]) }),
+)
 ```
 
-`o.UseCallback` is used to avoid regenerating a lambda function, so it returns a pointer to a `memoized function`. In the same way as `o.UseEffect`, the regeneration is triggered according to its dependency list.
+### Events and two-way binding
 
+```go
+name, setName := o.UseState("Paul")
 
-## Install
-
-### Get "wasm_exec.js" for Golang Web Assembly
-
-`cp "$(go env GOROOT)/misc/wasm/wasm_exec.js" .`
-
-### Build Golang Web Assembly Project
-
-`GOOS=js GOARCH=wasm go build -o ./main.wasm`
-
-### Run HTML with Golang Web Assembly
-
-```html
-<html>
-  <head>
-    <title>Example Gooroo</title>
-    <link rel="icon" type="image/x-icon" href="./favicon.ico" />
-    <meta charset="utf-8" />
-    <link rel="stylesheet" href="master.css" />
-    <script src="wasm_exec.js"></script>
-    <script>
-      const go = new Go();
-      WebAssembly.instantiateStreaming(
-        fetch("main.wasm"),
-        go.importObject
-      ).then((result) => {
-        go.run(result.instance);
-      });
-    </script>
-  </head>
-  <body></body>
-</html>
-
+o.Div(
+	o.Input(o.OnChange(name)),                 // *name follows the input on every keystroke
+	o.Button("Save", o.OnClick(func(e js.Value) {
+		setName(*name)                         // commit: re-render and fire effects on name
+	})),
+	o.P((*name).(string)),
+)
 ```
+
+`OnChange(ptr, callbacks...)` writes the input value into a `UseState` pointer and re-renders. `OnClick(callbacks...)` passes the raw JS event.
+
+### Hooks
+
+```go
+a, setA := o.UseState("A")
+
+o.UseEffect(func() { fmt.Println("every render") })
+o.UseEffect(func() { fmt.Println("a changed") }, a)
+
+double := o.UseMemo(func() any { return expensive(*a) }, a)            // recomputed when a changes
+log := o.UseCallback(func(x ...any) any { return fmt.Sprint(x...) }, a) // *log is stable until a changes
+```
+
+## Project structure
+
+```text
+gooroo.go              public API: render loop, hooks, tags, attributes, bindings
+gooroo_test.go         render tests (Node) + DOM tests (browser)
+dom/dom.go             HTML / CSS / JS name constants
+utils/utils.go         generic map and string helpers
+example/               demo app (deployed to GitHub Pages by CI)
+  components/App.go      form with UseState, UseEffect, two-way binding
+  build_from_go.sh       standard Go build
+  build_from_tinygo.sh   TinyGo build (~9× smaller)
+.github/workflows/     CI: vet, tests, example build, Pages deploy
+```
+
+## Design choices and limits
+
+Gooroo explores how far plain Go can go as a frontend framework. These limits follow from its design:
+
+- **Full re-render, no diffing.** Each state change replaces `body.innerHTML` and re-attaches listeners. This is simple and predictable, and fine for forms and dashboards. A long list typed into on every keystroke would call for a keyed diff.
+- **Hooks and bindings are keyed by `file:line`.** That needs no hook ordering rules, but a hook or `OnClick` called in a loop shares one slot across iterations. In a `For`, only the first element gets the handler. Two components with the same file name and line in different packages collide.
+- **One app per page.** The store, the bindings and the render channel are package-level globals.
+- **Binary size.** The standard Go runtime weighs ~2.7 MB. Use TinyGo for production-size bundles.
+- **Text is text.** `P("<b>hi</b>")` shows the tags literally. There is no raw-HTML escape hatch, on purpose.
+
+## License
+
+[MIT](LICENSE) © Matisse Babonneau

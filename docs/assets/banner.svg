@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 240" width="880" height="240" role="img" aria-label="Gooroo: React-style web UIs in Go, compiled to WebAssembly">
+  <style>
+    .card { fill: #0f1720; }
+    .word { font: 700 64px ui-sans-serif, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #00ADD8; }
+    .tag { font: 400 19px ui-sans-serif, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #c9d4df; }
+    .code { font: 15px ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; fill: #c9d4df; }
+    .k { fill: #7ee0f5; } .s { fill: #e8c07d; } .c { fill: #6b7c8c; }
+    .line { opacity: 0; animation: show 9s infinite; }
+    .l2 { animation-delay: .5s; } .l3 { animation-delay: 1s; } .l4 { animation-delay: 1.5s; }
+    .out { opacity: 0; animation: show 9s infinite; animation-delay: 2.4s; }
+    .arrow { stroke: #00ADD8; stroke-width: 2; fill: none; stroke-dasharray: 60; stroke-dashoffset: 60; animation: draw 9s infinite; animation-delay: 2s; }
+    @keyframes show { 0%, 2% { opacity: 0; } 6%, 88% { opacity: 1; } 96%, 100% { opacity: 0; } }
+    @keyframes draw { 0% { stroke-dashoffset: 60; } 6%, 88% { stroke-dashoffset: 0; } 96%, 100% { stroke-dashoffset: 60; } }
+    @media (prefers-reduced-motion: reduce) { .line, .out { animation: none; opacity: 1; } .arrow { animation: none; stroke-dashoffset: 0; } }
+  </style>
+  <rect class="card" width="880" height="240" rx="18"/>
+  <text class="word" x="40" y="96">Gooroo</text>
+  <text class="tag" x="42" y="134">React-style web UIs in pure Go,</text>
+  <text class="tag" x="42" y="160">compiled to WebAssembly.</text>
+
+  <g transform="translate(400 56)">
+    <text class="code line l1" y="0"><tspan class="k">name</tspan>, _ := o.UseState(<tspan class="s">"Ada"</tspan>)</text>
+    <text class="code line l2" y="26">o.Div(</text>
+    <text class="code line l3" x="20" y="52">o.Input(o.OnChange(name)),</text>
+    <text class="code line l4" x="20" y="78">o.P((*name).(<tspan class="k">string</tspan>)))  <tspan class="c">// re-renders</tspan></text>
+    <path class="arrow" d="M 20 98 v 26 h 34"/>
+    <g class="out" transform="translate(64 104)">
+      <rect width="150" height="30" rx="5" fill="#fff" stroke="#00ADD8"/>
+      <text class="code" x="10" y="20" style="fill:#0f1720">Ada|</text>
+      <text class="code" x="172" y="20" style="fill:#fff">Ada</text>
+    </g>
+  </g>
+</svg>
