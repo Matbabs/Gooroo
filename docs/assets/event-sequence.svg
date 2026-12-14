@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 430" width="880" height="430" role="img" aria-label="Sequence of one keystroke: the user types, the browser calls the Go keyup callback, Gooroo writes the value into the store and pushes on the state channel, then clears the body, writes the new tree, re-attaches listeners and restores focus, and finally runs UseEffect if its dependencies changed">
+  <style>
+    .sans { font-family: ui-sans-serif, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+    .head { fill: #13202b; stroke: #2b4a5c; }
+    .go { fill: #13202b; stroke: #00ADD8; }
+    .t { font-size: 14px; fill: #e6f1f8; font-weight: 600; }
+    .life { stroke: #2b4a5c; stroke-dasharray: 4 5; }
+    .msg { stroke: #00ADD8; stroke-width: 1.6; fill: none; }
+    .self { stroke: #5d7384; stroke-width: 1.5; fill: none; }
+    .lbl { font-size: 13px; fill: #c9d4df; }
+    .code { font-size: 12.5px; fill: #e8c07d; }
+    .note { font-size: 12.5px; fill: #8fa3b3; }
+  </style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#00ADD8"/></marker>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#5d7384"/></marker>
+  </defs>
+  <rect width="880" height="430" rx="18" fill="#0f1720"/>
+
+  <rect class="head" x="40" y="26" width="140" height="40" rx="8"/>
+  <text class="sans t" x="110" y="51" text-anchor="middle">User</text>
+  <rect class="head" x="270" y="26" width="160" height="40" rx="8"/>
+  <text class="sans t" x="350" y="51" text-anchor="middle">Browser event</text>
+  <rect class="go" x="520" y="26" width="160" height="40" rx="8"/>
+  <text class="sans t" x="600" y="51" text-anchor="middle" style="fill:#00ADD8">Gooroo (Go)</text>
+  <path class="life" d="M110 66 V408 M350 66 V408 M600 66 V408"/>
+  <rect x="595" y="150" width="10" height="250" rx="2" fill="#00ADD8" fill-opacity=".22"/>
+
+  <path class="msg" d="M110 112 H348" marker-end="url(#h)"/>
+  <text class="sans lbl" x="230" y="104" text-anchor="middle">types <tspan class="mono code">"A"</tspan></text>
+  <path class="msg" d="M350 156 H593" marker-end="url(#h)"/>
+  <text class="sans lbl" x="472" y="148" text-anchor="middle">keyup callback</text>
+
+  <path class="self" d="M605 186 H636 V206 H607" marker-end="url(#a)"/>
+  <text class="mono code" x="646" y="194">*value = target.value</text>
+  <text class="sans note" x="646" y="212">store slot marked changed</text>
+  <path class="self" d="M605 236 H636 V256 H607" marker-end="url(#a)"/>
+  <text class="mono code" x="646" y="251">state &lt;- true</text>
+
+  <path class="msg" d="M595 300 H352" marker-end="url(#h)"/>
+  <text class="sans lbl" x="472" y="292" text-anchor="middle">clear body, <tspan class="mono code">innerHTML</tspan> = new tree</text>
+  <path class="msg" d="M595 344 H352" marker-end="url(#h)"/>
+  <text class="sans lbl" x="472" y="336" text-anchor="middle">re-attach listeners, <tspan class="mono code">focus()</tspan> the input</text>
+
+  <path class="self" d="M605 372 H636 V392 H607" marker-end="url(#a)"/>
+  <text class="sans note" x="646" y="387"><tspan class="mono code">UseEffect</tspan> runs if its deps changed</text>
+</svg>

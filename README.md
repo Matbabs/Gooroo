@@ -37,44 +37,18 @@
 
 ## How it works
 
-```mermaid
-flowchart LR
-    subgraph Go["Go (WebAssembly)"]
-        R["o.Render(ctx)"] -->|wait| C{{"state chan"}}
-        C --> X["clear body<br/>release old callbacks"]
-        X --> F["ctx(): components run,<br/>hooks read the store"]
-        F --> H["DomComponent tree<br/>→ escaped HTML string"]
-        H --> B["bind listeners<br/>restore focus"]
-        B -->|loop| R
-    end
-    subgraph Browser
-        D["DOM"]
-        E["keyup / change / click"]
-    end
-    H -->|innerHTML| D
-    B -->|addEventListener| D
-    E -->|js.FuncOf callback| S["setState / OnChange<br/>updates store"]
-    S -->|"state <- true"| C
-```
+<p align="center">
+  <img src="docs/assets/render-loop.svg" alt="Render loop: o.Render waits on a state channel, clears the body, runs the components, writes the escaped HTML into the DOM and binds listeners; a browser event calls setState, which pushes on the channel" width="880">
+</p>
 
 1. **Components are closures.** `o.Div(o.ClassName("box"), o.P("hi"))` builds a `func() string`. Attribute helpers return a marked fragment (`@@class='box'`) that the parent tag lifts into its opening tag. Everything else becomes children.
 2. **Hooks are keyed by call site.** `UseState` uses `runtime.Caller` to key its slot in a global store as `file.go#line`, so the same call returns the same value on every render. This is how React's "rules of hooks" map onto Go.
 3. **Bindings ride on a generated class.** `OnClick` / `OnChange` register a `js.FuncOf` under the same call-site key and tag the element with it as a CSS class. After each render the loop finds each element, attaches its listeners, writes back input values and restores focus.
 4. **Every state change re-renders the whole tree.** A `setState` call pushes onto a channel of capacity 1. The loop clears the body, releases the previous callbacks, re-runs the context and re-binds.
 
-```mermaid
-sequenceDiagram
-    participant U as User
-    participant JS as Browser event
-    participant G as Gooroo (Go)
-    U->>JS: types "A"
-    JS->>G: keyup callback
-    G->>G: *value = target.value, mark store slot changed
-    G->>G: state <- true
-    G->>JS: clear body, innerHTML = new tree
-    G->>JS: re-attach listeners, focus() the input
-    G->>G: UseEffect runs if its deps changed
-```
+<p align="center">
+  <img src="docs/assets/event-sequence.svg" alt="One keystroke, step by step: keyup callback, store update, state channel, re-render, re-bind and focus, then UseEffect" width="880">
+</p>
 
 ## Results
 

@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 440" width="880" height="440" role="img" aria-label="Gooroo render loop: o.Render waits on the state channel, clears the body, runs the components, writes the escaped HTML into the DOM and binds the listeners; a user event calls setState, which pushes on the channel and starts the loop again">
+  <style>
+    .sans { font-family: ui-sans-serif, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+    .grp { fill: #13202b; stroke: #1f3644; }
+    .glabel { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; fill: #00ADD8; }
+    .box { fill: #0f1720; stroke: #2b4a5c; }
+    .hot { fill: #0f1720; stroke: #00ADD8; }
+    .t { font-size: 14px; fill: #e6f1f8; }
+    .sub { font-size: 12.5px; fill: #8fa3b3; }
+    .lbl { font-size: 11.5px; fill: #e8c07d; }
+    .edge { stroke: #5d7384; stroke-width: 1.5; fill: none; }
+    .live { stroke: #00ADD8; stroke-width: 1.6; fill: none; stroke-dasharray: 5 4; animation: flow 1s linear infinite; }
+    @keyframes flow { to { stroke-dashoffset: -9; } }
+    @media (prefers-reduced-motion: reduce) { .live { animation: none; } }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#5d7384"/></marker>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#00ADD8"/></marker>
+  </defs>
+  <rect width="880" height="440" rx="18" fill="#0f1720"/>
+
+  <rect class="grp" x="24" y="24" width="566" height="392" rx="12"/>
+  <text class="sans glabel" x="44" y="50">GO · WEBASSEMBLY</text>
+  <rect class="grp" x="610" y="24" width="246" height="392" rx="12"/>
+  <text class="sans glabel" x="630" y="50">BROWSER</text>
+
+  <!-- render steps -->
+  <g>
+    <rect class="hot" x="72" y="72" width="300" height="46" rx="8"/>
+    <text class="mono t" x="88" y="92">o.Render(ctx)</text>
+    <text class="sans sub" x="88" y="109">blocks until the state channel fires</text>
+    <rect class="box" x="72" y="136" width="300" height="46" rx="8"/>
+    <text class="mono t" x="88" y="156">clear body</text>
+    <text class="sans sub" x="88" y="173">release the previous js.FuncOf callbacks</text>
+    <rect class="box" x="72" y="200" width="300" height="46" rx="8"/>
+    <text class="mono t" x="88" y="220">ctx()</text>
+    <text class="sans sub" x="88" y="237">components run, hooks read the store</text>
+    <rect class="box" x="72" y="264" width="300" height="46" rx="8"/>
+    <text class="mono t" x="88" y="284">DomComponent tree → HTML</text>
+    <text class="sans sub" x="88" y="301">every text and attribute escaped</text>
+    <rect class="box" x="72" y="328" width="300" height="46" rx="8"/>
+    <text class="mono t" x="88" y="348">bind listeners</text>
+    <text class="sans sub" x="88" y="365">write back input values, restore focus</text>
+  </g>
+  <path class="edge" d="M222 118 V134" marker-end="url(#a)"/>
+  <path class="edge" d="M222 182 V198" marker-end="url(#a)"/>
+  <path class="edge" d="M222 246 V262" marker-end="url(#a)"/>
+  <path class="edge" d="M222 310 V326" marker-end="url(#a)"/>
+  <path class="edge" d="M72 351 H48 V95 H70" marker-end="url(#a)"/>
+  <text class="sans sub" transform="translate(40 223) rotate(-90)" text-anchor="middle">loop</text>
+
+  <!-- state channel and setState -->
+  <rect class="hot" x="410" y="72" width="150" height="46" rx="23"/>
+  <text class="mono t" x="485" y="92" text-anchor="middle">state chan</text>
+  <text class="sans sub" x="485" y="109" text-anchor="middle">capacity 1</text>
+  <path class="live" d="M410 95 H374" marker-end="url(#h)"/>
+  <rect class="box" x="410" y="172" width="150" height="50" rx="8"/>
+  <text class="mono t" x="485" y="193" text-anchor="middle" style="font-size:12.5px">setState / OnChange</text>
+  <text class="sans sub" x="485" y="211" text-anchor="middle">updates the store</text>
+  <path class="live" d="M485 172 V120" marker-end="url(#h)"/>
+  <text class="mono lbl" x="493" y="150">state &lt;- true</text>
+
+  <!-- browser side -->
+  <rect class="box" x="628" y="172" width="210" height="50" rx="8"/>
+  <text class="mono t" x="733" y="193" text-anchor="middle" style="font-size:12.5px">keyup · change · click</text>
+  <text class="sans sub" x="733" y="211" text-anchor="middle">user input</text>
+  <path class="live" d="M628 197 H562" marker-end="url(#h)"/>
+  <text class="mono lbl" x="595" y="190" text-anchor="middle" style="font-size:10.5px">js.FuncOf</text>
+  <rect class="box" x="628" y="264" width="210" height="110" rx="8"/>
+  <text class="mono t" x="733" y="314" text-anchor="middle" style="font-size:17px">DOM</text>
+  <text class="sans sub" x="733" y="334" text-anchor="middle">document.body</text>
+  <path class="edge" d="M372 287 H626" marker-end="url(#a)"/>
+  <text class="mono lbl" x="500" y="280" text-anchor="middle">innerHTML</text>
+  <path class="edge" d="M372 351 H626" marker-end="url(#a)"/>
+  <text class="mono lbl" x="500" y="344" text-anchor="middle">addEventListener</text>
+  <path class="live" d="M733 264 V224" marker-end="url(#h)"/>
+  <text class="sans sub" x="742" y="248">the user types</text>
+</svg>
